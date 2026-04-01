@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Whiterior — 시공업체 찾기 및 검색</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;700&family=Cormorant+Garamond:wght@400;500;600&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #FAF9F6;
+    --surface: #FFFFFF;
+    --surface2: #F5F2EC;
+    --text: #1A1916;
+    --text-muted: #8A8478;
+    --text-light: #BAB5AA;
+    --accent: #B8936A;
+    --accent-light: #F7F0E8;
+    --accent-dark: #7A5A3A;
+    --green: #4A8A68;
+    --green-light: #EAF4EE;
+    --border: rgba(26, 25, 22, 0.08);
+    --border-strong: rgba(26, 25, 22, 0.14);
+    --shadow: 0 2px 20px rgba(26, 25, 22, 0.05);
+    --shadow-lg: 0 8px 40px rgba(26, 25, 22, 0.09);
+    --radius: 16px;
+    --radius-sm: 10px;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', 'Noto Sans KR', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* ── SIDEBAR OVERLAY ── */
+  #overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0);
+    z-index: 90;
+    pointer-events: none;
+    transition: background 0.3s;
+  }
+  #overlay.open {
+    background: rgba(0,0,0,0.35);
+    pointer-events: auto;
+  }
+
+  /* ── SIDEBAR ── */
+  #sidebar {
+    position: fixed;
+    top: 0; left: 0;
+    width: 280px; height: 100vh;
+    background: var(--surface);
+    z-index: 100;
+    transform: translateX(-100%);
+    transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+  }
+  #sidebar.open { transform: translateX(0); }
+
+  .sidebar-header {
+    padding: 28px 24px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .sidebar-logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 20px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.5px;
+  }
+
+  .sidebar-nav {
+    padding: 16px 12px;
+    flex: 1;
+  }
+  .sidebar-section-label {
+    font-size: 10px;
+    font-weight: 500;
+    color: var(--text-light);
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    padding: 8px 12px 6px;
+  }
+  .sidebar-nav a {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 13px 16px;
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.18s;
+    cursor: pointer;
+  }
+  .sidebar-nav a:hover { background: var(--accent-light); color: var(--accent-dark); }
+  .sidebar-nav a.active { background: var(--accent-light); color: var(--accent); }
+  .nav-icon {
+    width: 36px; height: 36px;
+    border-radius: var(--radius-sm);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+    background: var(--surface2);
+    flex-shrink: 0;
+  }
+  .sidebar-nav a.active .nav-icon { background: var(--accent); }
+
+  .sidebar-footer {
+    padding: 20px 24px;
+    border-top: 1px solid var(--border);
+  }
+  .sidebar-footer p { font-size: 12px; color: var(--text-light); }
+  .sidebar-contact { font-size: 13px; color: var(--text-muted); margin-top: 4px; }
+
+  /* ── HEADER ── */
+  header {
+    position: sticky; top: 0;
+    background: rgba(250, 249, 246, 0.95);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    z-index: 50;
+    height: 64px;
+    display: flex;
+    align-items: center;
+    padding: 0 28px;
+    gap: 16px;
+  }
+
+  .header-left { display: flex; align-items: center; gap: 10px; }
+
+  .icon-btn {
+    width: 40px; height: 40px;
+    border-radius: 50%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    transition: all 0.18s;
+    flex-shrink: 0;
+  }
+  .icon-btn:hover { background: var(--surface2); border-color: var(--border-strong); }
+  .icon-btn svg { width: 18px; height: 18px; stroke: var(--text-muted); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  .logo-wrap {
+    position: absolute; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center;
+    cursor: pointer;
+  }
+  .logo-main {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 26px;
+    font-weight: 600;
+    color: var(--text);
+    letter-spacing: 1px;
+    line-height: 1;
+  }
+  .logo-sub {
+    font-family: 'DM Sans', sans-serif;
+    font-size: 8px;
+    font-weight: 300;
+    color: var(--text-light);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+  }
+
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; width: 40px; }
+
+  /* ── MAIN ── */
+  main {
+    max-width: 900px;
+    margin: 40px auto 60px;
+    padding: 0 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* ── CARD BASE ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: var(--shadow);
+  }
+  .card-header {
+    padding: 20px 24px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card-body { padding: 24px; }
+
+  /* ── RATIO SETTING CARD ── */
+  .ratio-description {
+    font-size: 14px;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+    line-height: 1.6;
+  }
+  .ratio-board {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface2);
+    padding: 20px;
+    border-radius: var(--radius-sm);
+  }
+  .ratio-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .ratio-stage-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+  .ratio-input-wrap {
+    width: 100%;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .ratio-input {
+    width: 60px;
+    height: 40px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent);
+    border: 2px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface);
+    outline: none;
+    transition: all 0.2s;
+  }
+  .ratio-input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-light);
+  }
+  .ratio-fixed {
+    width: 60px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text-light);
+    background: #EAE6E0;
+    border-radius: 8px;
+  }
+  .ratio-plus {
+    font-size: 18px;
+    color: var(--text-light);
+    font-weight: 300;
+  }
+  
+  .ratio-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 20px;
+  }
+  .ratio-total {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-muted);
+  }
+  .ratio-total span {
+    font-weight: 700;
+    color: var(--green);
+  }
+
+  .search-btn {
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .search-btn:hover {
+    background: var(--accent-dark);
+  }
+
+  /* ── COMPANY LIST CARD ── */
+  .ai-badge {
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 12px;
+    background: linear-gradient(90deg, #534AB7, #3A7D5C);
+    color: #fff;
+    letter-spacing: 0.3px;
+  }
+  
+  .company-list { display: flex; flex-direction: column; gap: 14px; }
+  .company-item {
+    display: flex; gap: 16px; align-items: center;
+    padding: 20px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    transition: all 0.2s;
+    background: var(--surface);
+  }
+  .company-item:hover {
+    border-color: var(--accent);
+    box-shadow: var(--shadow-lg);
+    transform: translateY(-2px);
+  }
+  
+  .company-thumb {
+    width: 70px; height: 70px;
+    border-radius: 12px;
+    background: var(--surface2);
+    flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 28px;
+  }
+  
+  .company-info { flex: 1; min-width: 0; }
+  .company-header-row { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+  .company-name { font-size: 16px; font-weight: 700; }
+  .match-badge {
+    font-size: 10px; font-weight: 700; color: #fff;
+    background: var(--accent);
+    padding: 2px 8px; border-radius: 10px;
+  }
+  .match-badge.high { background: var(--green); }
+  
+  .company-sub { font-size: 13px; color: var(--text-muted); margin-bottom: 10px; }
+  
+  .company-tags { display: flex; gap: 6px; flex-wrap: wrap; }
+  .company-tag {
+    font-size: 11px; font-weight: 500;
+    padding: 4px 8px;
+    border-radius: 12px;
+    background: var(--surface2);
+    color: var(--text-muted);
+  }
+  .company-tag.highlight { background: var(--accent-light); color: var(--accent-dark); border: 1px solid var(--accent); }
+  
+  .company-action {
+    display: flex; flex-direction: column; align-items: flex-end; gap: 12px; flex-shrink: 0;
+    width: 140px;
+  }
+  .rating-stars { font-size: 14px; color: #F0A050; font-weight: 700; }
+  
+  .select-btn {
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    background: var(--text);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    border: none;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+  .select-btn:hover { background: var(--accent); }
+
+  .fade-in { animation: fadeIn 0.5s ease both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .fade-in:nth-child(2) { animation-delay: 0.1s; }
+</style>
+</head>
+<body>
+
+<div id="overlay" onclick="toggleSidebar()"></div>
+
+<nav id="sidebar">
+  <div class="sidebar-header">
+    <div style="width:36px;height:36px;border-radius:10px;background:var(--accent-light);display:flex;align-items:center;justify-content:center;">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+    </div>
+    <span class="sidebar-logo" style="cursor:pointer;" onclick="location.href='index.html'">Whiterior</span>
+    <button onclick="toggleSidebar()" style="margin-left:auto;background:none;border:none;cursor:pointer;color:var(--text-muted);font-size:18px;line-height:1;">✕</button>
+  </div>
+  <div class="sidebar-nav">
+    <div class="sidebar-section-label">메뉴</div>
+    <a href="/process.html" onclick="toggleSidebar()">
+      <div class="nav-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline></svg>
+      </div>
+      나의 진행상황
+    </a>
+    <a href="/search.html" class="active" onclick="toggleSidebar()">
+      <div class="nav-icon" style="background:var(--accent);">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+      </div>
+      시공업체 찾기
+    </a>
+  </div>
+  <div class="sidebar-footer">
+    <p>고객 지원</p>
+    <p class="sidebar-contact">📞 010-1234-5678</p>
+    <p class="sidebar-contact">✉️ help@hwiterior.co.kr</p>
+  </div>
+</nav>
+
+<header>
+  <div class="header-left">
+    <div class="icon-btn" id="hamburger-btn" onclick="toggleSidebar()" title="메뉴">
+      <svg viewBox="0 0 24 24"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </div>
+  </div>
+
+  <div class="logo-wrap" onclick="location.href='index.html'">
+    <div class="logo-main">Whiterior</div>
+    <div class="logo-sub">Transparent Interior Platform</div>
+  </div>
+
+  <div class="header-right">
+    <div class="icon-btn" onclick="history.back()" title="뒤로 가기" style="border:none; background:transparent;">
+      <svg viewBox="0 0 24 24" style="stroke:var(--text);"><polyline points="15 18 9 12 15 6"></polyline></svg>
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <div class="card fade-in">
+    <div class="card-header">
+      <div class="card-title">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"></path><path d="M18 20V4"></path><path d="M6 20v-4"></path></svg>
+        희망 지불 비율 설정
+      </div>
+    </div>
+    <div class="card-body">
+      <p class="ratio-description">
+        투명하고 안전한 공사를 위해 총 5단계에 걸쳐 금액을 지불합니다.<br>
+        처음(계약금)과 마지막(준공확인) 단계의 비율은 고정되며, <b>가운데 3개 과정의 비율을 자유롭게 설정</b>해보세요.<br>
+        설정한 비율과 가장 일치하는 결제 방식을 제공하는 시공업체를 AI가 찾아드립니다.
+      </p>
+
+      <div class="ratio-board">
+        <div class="ratio-stage">
+          <span class="ratio-stage-name">1단계 (계약금)</span>
+          <div class="ratio-fixed">10%</div>
+        </div>
+        <span class="ratio-plus">+</span>
+        
+        <div class="ratio-stage">
+          <span class="ratio-stage-name" style="color:var(--accent-dark);">2단계 (기반공사)</span>
+          <div class="ratio-input-wrap">
+            <input type="number" value="20" class="ratio-input" oninput="updateTotal()">
+          </div>
+        </div>
+        <span class="ratio-plus">+</span>
+        
+        <div class="ratio-stage">
+          <span class="ratio-stage-name" style="color:var(--accent-dark);">3단계 (중간공사)</span>
+          <div class="ratio-input-wrap">
+            <input type="number" value="10" class="ratio-input" oninput="updateTotal()">
+          </div>
+        </div>
+        <span class="ratio-plus">+</span>
+        
+        <div class="ratio-stage">
+          <span class="ratio-stage-name" style="color:var(--accent-dark);">4단계 (마감공사)</span>
+          <div class="ratio-input-wrap">
+            <input type="number" value="30" class="ratio-input" oninput="updateTotal()">
+          </div>
+        </div>
+        <span class="ratio-plus">+</span>
+        
+        <div class="ratio-stage">
+          <span class="ratio-stage-name">5단계 (준공확인)</span>
+          <div class="ratio-fixed">30%</div>
+        </div>
+      </div>
+
+      <div class="ratio-footer">
+        <div class="ratio-total">
+          입력 합계: <span id="sumDisplay">60%</span> / 필요 합계: 60%
+        </div>
+        <button class="search-btn" onclick="searchCompanies()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+          비율로 업체 검색
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card fade-in">
+    <div class="card-header" style="background:#FAFAFA;">
+      <div class="card-title">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+        추천 시공업체 리스트
+      </div>
+      <span class="ai-badge">✦ AI 비율 매칭순</span>
+    </div>
+    <div class="card-body">
+      
+      <div class="company-list">
+        
+        <div class="company-item">
+          <div class="company-thumb">🏠</div>
+          <div class="company-info">
+            <div class="company-header-row">
+              <span class="company-name">OO인테리어</span>
+              <span class="match-badge high">매칭률 100%</span>
+            </div>
+            <div class="company-sub">성남 · 판교 전문 · 시공 경력 12년</div>
+            <div class="company-tags">
+              <span class="company-tag highlight">제안 비율 20·10·30</span>
+              <span class="company-tag">하자보증 2년</span>
+              <span class="company-tag">실시간 사진 업로드 우수</span>
+            </div>
+          </div>
+          <div class="company-action">
+            <div class="rating-stars">★ 4.9 (128)</div>
+            <button class="select-btn" onclick="alert('OO인테리어를 선택하여 견적 작성을 시작합니다.')">업체 선택하기</button>
+          </div>
+        </div>
+
+        <div class="company-item">
+          <div class="company-thumb">🪟</div>
+          <div class="company-info">
+            <div class="company-header-row">
+              <span class="company-name">디자인하우스</span>
+              <span class="match-badge">매칭률 85%</span>
+            </div>
+            <div class="company-sub">서울 · 수도권 전문 · 트렌디한 디자인</div>
+            <div class="company-tags">
+              <span class="company-tag highlight">제안 비율 20·20·20</span>
+              <span class="company-tag">친환경 자재</span>
+            </div>
+          </div>
+          <div class="company-action">
+            <div class="rating-stars">★ 4.8 (95)</div>
+            <button class="select-btn" style="background:var(--surface2); color:var(--text); border:1px solid var(--border-strong);" onclick="alert('디자인하우스를 선택하여 견적 작성을 시작합니다.')">업체 선택하기</button>
+          </div>
+        </div>
+
+        <div class="company-item">
+          <div class="company-thumb">🔨</div>
+          <div class="company-info">
+            <div class="company-header-row">
+              <span class="company-name">리빙스페이스</span>
+              <span class="match-badge">매칭률 70%</span>
+            </div>
+            <div class="company-sub">경기 · 인천 전문 · 시공 경력 8년</div>
+            <div class="company-tags">
+              <span class="company-tag highlight">제안 비율 25·15·20</span>
+              <span class="company-tag">무료 방문견적</span>
+            </div>
+          </div>
+          <div class="company-action">
+            <div class="rating-stars">★ 4.7 (84)</div>
+            <button class="select-btn" style="background:var(--surface2); color:var(--text); border:1px solid var(--border-strong);" onclick="alert('리빙스페이스를 선택하여 견적 작성을 시작합니다.')">업체 선택하기</button>
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<script>
+  function toggleSidebar() {
+    const sb = document.getElementById('sidebar');
+    const ov = document.getElementById('overlay');
+    sb.classList.toggle('open');
+    ov.classList.toggle('open');
+  }
+
+  function updateTotal() {
+    const inputs = document.querySelectorAll('.ratio-input');
+    let sum = 0;
+    inputs.forEach(input => {
+      sum += Number(input.value) || 0;
+    });
+    
+    const display = document.getElementById('sumDisplay');
+    display.textContent = sum + '%';
+    
+    if (sum === 60) {
+      display.style.color = 'var(--green)';
+    } else {
+      display.style.color = '#D84040';
+    }
+  }
+
+  function searchCompanies() {
+    const inputs = document.querySelectorAll('.ratio-input');
+    let sum = 0;
+    const values = [];
+    inputs.forEach(input => {
+      const val = Number(input.value) || 0;
+      sum += val;
+      values.push(val);
+    });
+
+    if (sum !== 60) {
+      alert(`가운데 3단계의 합이 60%가 되어야 합니다.\n(현재 입력 합계: ${sum}%)`);
+      return;
+    }
+
+    alert(`설정한 비율(${values[0]}% · ${values[1]}% · ${values[2]}%)에 맞춰 AI가 최적의 업체를 다시 정렬합니다.`);
+  }
+</script>
+</body>
+</html>
